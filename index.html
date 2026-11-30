@@ -183,6 +183,9 @@
   .send svg{width:20px; height:20px; flex:none;}
   .send:active{opacity:.85;}
   .send-note{margin:-6px 2px 0; font-size:13.5px; line-height:1.45; color:var(--ink-3); font-weight:500; text-align:center;}
+  .save-note{margin:0; padding:12px 14px; border-radius:14px; border:1px solid var(--line); background:var(--surface-2); font-size:14.5px; line-height:1.45; font-weight:600; color:var(--ink-2); text-align:center;}
+  .save-note.saved{background:var(--keep-bg); border-color:var(--keep); color:var(--keep);}
+  .save-note.failed{background:var(--drop-bg); border-color:var(--drop); color:var(--drop);}
   .restart{
     margin-top:4px; width:100%; min-height:56px; border:1.5px solid var(--line); border-radius:16px;
     background:var(--surface); color:var(--ink); font-size:16.5px; font-weight:800;
@@ -253,6 +256,8 @@ var GOALS = [
   { n:9, title:"Motor NeuroExam App", group:"Get it used",
     desc:"Motor NeuroExam App for Neuroscience Nursing." }
 ];
+
+var SHEETS_URL = 'https://script.google.com/macros/s/AKfycbx1HDHZq6UJtnZ_REVw8Vtya7eRVuZn4cnBJxfRMQyRMLX7qnr6Bm61UHSltWXBbLbNpA/exec';
 
 var idx = 0;                 // current card index
 var decisions = [];          // [{goal, choice}] in swipe order
@@ -415,6 +420,29 @@ function summaryText(keep, disc, drop){
     lines('Drop', drop) + '\n';
 }
 
+function savePicksToSheet(){
+  var note = document.getElementById('saveNote');
+  if (!note) return;
+  var byNum = {};
+  decisions.forEach(function(d){ byNum[d.goal.n] = d.choice; });
+  var ordered = GOALS.map(function(g){ return byNum[g.n]; });
+  var payload = { timestamp: new Date().toISOString(), decisions: ordered };
+  fetch(SHEETS_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify(payload)
+  }).then(function(){
+    // no-cors returns an opaque response, so a resolved fetch means the
+    // request was sent to the Apps Script; the response body can't be read.
+    note.textContent = 'Your picks were saved to the results sheet.';
+    note.classList.add('saved');
+  }).catch(function(){
+    note.textContent = "Couldn't save your picks to the results sheet — please use Send to Chinami below so they aren't lost.";
+    note.classList.add('failed');
+  });
+}
+
 function showRecap(){
   fillEl.style.width = '100%';
   deckWrap.style.display = 'none';
@@ -424,6 +452,7 @@ function showRecap(){
   recapEl.innerHTML =
     '<div class="recap-head"><h2>Your calls</h2>' +
     '<p>All 9 FY28 goals sorted. Send them to Chinami, or start over to redo your picks.</p></div>' +
+    '<p class="save-note" id="saveNote" role="status">Saving your picks to the results sheet…</p>' +
     bucketHTML('Keep', 'dot-keep', keep) +
     bucketHTML('Discuss', 'dot-disc', disc) +
     bucketHTML('Drop', 'dot-drop', drop) +
@@ -433,6 +462,7 @@ function showRecap(){
     '<p class="send-note" id="sendNote">Opens your email app with these picks filled in, addressed to Chinami.</p>' +
     '<button class="restart" id="restartBtn">Start over</button>';
   recapEl.classList.add('show');
+  savePicksToSheet();
   document.getElementById('sendBtn').addEventListener('click', function(){
     var subject = encodeURIComponent('FY28 Goals — my picks');
     var body = encodeURIComponent(summaryText(keep, disc, drop));
