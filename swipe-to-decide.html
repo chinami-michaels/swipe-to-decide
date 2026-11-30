@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Swipe to Decide — FY28 Goals</title>
+<style>
+  :root{
+    --bg:#f2f3f5;
+    --surface:#ffffff;
+    --surface-2:#eef0f2;
+    --ink:#171a1e;
+    --ink-2:#5b636e;
+    --ink-3:#8a929e;
+    --line:#dde1e6;
+    --keep:#0f7a5c;
+    --keep-bg:#e6f4ef;
+    --drop:#c13b2e;
+    --drop-bg:#fbeae8;
+    --discuss:#9a6b00;
+    --discuss-bg:#fdf3d7;
+    --discuss-solid:#e8a90c;
+    --shadow:0 18px 40px rgba(20,24,30,.14), 0 3px 10px rgba(20,24,30,.08);
+    --radius:22px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#101214;
+      --surface:#1c1f23;
+      --surface-2:#262a2f;
+      --ink:#f2f3f5;
+      --ink-2:#aeb6c0;
+      --ink-3:#7d8794;
+      --line:#33383f;
+      --keep:#3ec79e;
+      --keep-bg:#123128;
+      --drop:#ff7a6b;
+      --drop-bg:#3a1e1b;
+      --discuss:#f2c14e;
+      --discuss-bg:#38300f;
+      --discuss-solid:#e8a90c;
+      --shadow:0 18px 40px rgba(0,0,0,.5), 0 3px 10px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overscroll-behavior:none;
+  }
+  button{min-height:44px; font-family:inherit; cursor:pointer;}
+  .app{
+    max-width:520px;
+    margin:0 auto;
+    min-height:100dvh;
+    display:flex;
+    flex-direction:column;
+    padding:16px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+
+  /* Top bar */
+  .topbar{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:2px 2px 10px;}
+  .counter{font-size:15px; font-weight:700; letter-spacing:-.01em;}
+  .counter span{color:var(--ink-3); font-weight:600;}
+  .undo-btn{
+    border:1px solid var(--line); background:var(--surface); color:var(--ink-2);
+    border-radius:999px; padding:0 14px; font-size:14px; font-weight:600;
+    display:inline-flex; align-items:center; gap:6px; min-height:36px;
+  }
+  .undo-btn:disabled{opacity:.35; cursor:default;}
+  .undo-btn:not(:disabled):active{background:var(--surface-2);}
+  .progress{height:6px; background:var(--surface-2); border-radius:999px; overflow:hidden; margin-bottom:8px;}
+  .progress-fill{height:100%; background:var(--ink); border-radius:999px; width:0%; transition:width .35s ease;}
+  .legend{
+    display:flex; justify-content:space-between; gap:8px;
+    font-size:12.5px; font-weight:600; color:var(--ink-2);
+    padding:2px 2px 12px;
+  }
+  .legend b{font-weight:800;}
+  .legend .l-keep{color:var(--keep);} .legend .l-drop{color:var(--drop);}
+
+  /* Deck */
+  .deck{position:relative; flex:1; min-height:340px;}
+  .card{
+    position:absolute; inset:0;
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:26px 24px 24px;
+    display:flex; flex-direction:column;
+    touch-action:none;
+    user-select:none; -webkit-user-select:none;
+    will-change:transform;
+  }
+  .card.behind{transform:scale(.955) translateY(14px); box-shadow:0 8px 22px rgba(20,24,30,.10); pointer-events:none;}
+  .card.behind2{transform:scale(.91) translateY(28px); pointer-events:none; opacity:.7;}
+  .card.dragging{transition:none !important;}
+  .card.fly{transition:transform .32s cubic-bezier(.2,.7,.3,1), opacity .32s ease;}
+
+  .card-top{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:22px;}
+  .num{
+    width:44px; height:44px; border-radius:13px; flex:none;
+    background:var(--ink); color:var(--bg);
+    display:flex; align-items:center; justify-content:center;
+    font-size:20px; font-weight:800; letter-spacing:-.02em;
+  }
+  .group{
+    font-size:12px; font-weight:800; letter-spacing:.09em; text-transform:uppercase;
+    color:var(--ink-2); background:var(--surface-2);
+    padding:7px 11px; border-radius:999px; text-align:right;
+  }
+  .card h2{
+    margin:0 0 12px; font-size:30px; line-height:1.12; letter-spacing:-.02em; font-weight:800;
+  }
+  .card p{margin:0; font-size:17.5px; line-height:1.5; color:var(--ink-2);}
+  .card .spacer{flex:1;}
+  .swipe-hint{font-size:13px; color:var(--ink-3); font-weight:600; text-align:center; padding-top:16px;}
+
+  /* Drag stamps */
+  .stamp{
+    position:absolute; top:20px; padding:8px 14px; border-radius:10px;
+    font-size:19px; font-weight:900; letter-spacing:.06em; text-transform:uppercase;
+    border:3px solid currentColor; opacity:0; pointer-events:none; background:var(--surface);
+  }
+  .stamp-keep{right:20px; color:var(--keep); transform:rotate(10deg);}
+  .stamp-drop{left:20px; color:var(--drop); transform:rotate(-10deg);}
+
+  /* Action buttons */
+  .actions{
+    display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;
+    padding-top:16px;
+  }
+  .act{
+    border-radius:16px; border:1.5px solid var(--line); background:var(--surface);
+    min-height:64px; padding:8px 4px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    font-size:15px; font-weight:800; color:var(--ink);
+  }
+  .act small{font-size:11.5px; font-weight:600; color:var(--ink-3);}
+  .act .ic{font-size:21px; line-height:1; font-style:normal; display:flex; align-items:center; justify-content:center;}
+  .act .ic svg{width:22px; height:22px; display:block;}
+  .act-disc{background:var(--discuss-bg); border-color:var(--discuss-solid);}
+  .act:active{transform:scale(.97);}
+  .act-drop:active{background:var(--drop-bg); border-color:var(--drop);}
+  .act-disc:active{background:var(--discuss-bg); border-color:var(--discuss-solid);}
+  .act-keep:active{background:var(--keep-bg); border-color:var(--keep);}
+  .act-drop .ic{color:var(--drop);} .act-disc .ic{color:var(--discuss-solid);} .act-keep .ic{color:var(--keep);}
+  .actions.hidden, .deck-wrap.hidden{display:none;}
+
+  /* Recap */
+  .recap{display:none; flex-direction:column; gap:14px; padding-bottom:8px;}
+  .recap.show{display:flex;}
+  .recap-head{padding:6px 2px 2px;}
+  .recap-head h2{margin:0 0 6px; font-size:28px; letter-spacing:-.02em; font-weight:800;}
+  .recap-head p{margin:0; font-size:15.5px; line-height:1.45; color:var(--ink-2);}
+  .bucket{background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:16px 16px 8px;}
+  .bucket-head{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:6px;}
+  .bucket-head h3{margin:0; font-size:17px; font-weight:800; display:flex; align-items:center; gap:8px;}
+  .bucket-head .count{font-size:13px; font-weight:700; color:var(--ink-3);}
+  .dot{width:11px; height:11px; border-radius:50%; display:inline-block; flex:none;}
+  .dot-keep{background:var(--keep);} .dot-drop{background:var(--drop);} .dot-disc{background:var(--discuss-solid);}
+  .bucket ul{list-style:none; margin:0; padding:0;}
+  .bucket li{
+    display:flex; gap:10px; align-items:baseline;
+    padding:9px 0; border-top:1px solid var(--line);
+    font-size:15.5px; line-height:1.35; font-weight:600;
+  }
+  .bucket li:first-of-type{border-top:none;}
+  .bucket li .n{color:var(--ink-3); font-weight:800; font-size:13px; min-width:18px;}
+  .bucket li .g{display:block; font-size:12px; font-weight:600; color:var(--ink-3); margin-top:1px;}
+  .bucket .empty{padding:4px 0 10px; font-size:14.5px; color:var(--ink-3); font-weight:500;}
+  .send{
+    margin-top:4px; width:100%; min-height:56px; border:none; border-radius:16px;
+    background:var(--keep); color:#fff; font-size:16.5px; font-weight:800;
+    display:flex; align-items:center; justify-content:center; gap:9px;
+  }
+  .send svg{width:20px; height:20px; flex:none;}
+  .send:active{opacity:.85;}
+  .send-note{margin:-6px 2px 0; font-size:13.5px; line-height:1.45; color:var(--ink-3); font-weight:500; text-align:center;}
+  .restart{
+    margin-top:4px; width:100%; min-height:56px; border:1.5px solid var(--line); border-radius:16px;
+    background:var(--surface); color:var(--ink); font-size:16.5px; font-weight:800;
+  }
+  .restart:active{background:var(--surface-2);}
+
+  @media (max-height:620px){
+    .card h2{font-size:26px;}
+    .card p{font-size:16px;}
+    .deck{min-height:300px;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .card.fly, .progress-fill{transition:none;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="deck-wrap" id="deckWrap">
+    <div class="topbar">
+      <div class="counter" id="counter">Card 1 <span>of 9</span></div>
+      <button class="undo-btn" id="undoBtn" disabled aria-label="Undo last decision">↩ Undo</button>
+    </div>
+    <div class="progress" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="legend" aria-hidden="true">
+      <span><b class="l-drop">←</b> Drop</span>
+      <span>Keep <b class="l-keep">→</b></span>
+    </div>
+
+    <div class="deck" id="deck"></div>
+
+    <div class="actions" id="actions">
+      <button class="act act-drop" id="btnDrop" aria-label="Drop this goal">
+        <span class="ic" aria-hidden="true">✕</span>Drop<small>swipe left</small>
+      </button>
+      <button class="act act-disc" id="btnDiscuss" aria-label="Flag this goal to discuss">
+        <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>Discuss<small>tap only</small>
+      </button>
+      <button class="act act-keep" id="btnKeep" aria-label="Keep this goal">
+        <span class="ic" aria-hidden="true">✓</span>Keep<small>swipe right</small>
+      </button>
+    </div>
+  </div>
+
+  <section class="recap" id="recap" aria-label="Recap of decisions"></section>
+
+</div>
+
+<script>
+var GOALS = [
+  { n:1, title:"Pedicle Screw Simulator", group:"Build training",
+    desc:"Complete and validate the Mixed-Reality pedicle-screw \u2018flight simulator\u2019. The learnings lead to the LLIF model & LTP MR, and the Pedicle Screw Curriculum." },
+  { n:2, title:"Pedicle Screw Curriculum", group:"Build training",
+    desc:"Implement the Mixed-Reality pedicle-screw training curriculum." },
+  { n:3, title:"SMISS VR Endoscope", group:"Build training",
+    desc:"Fulfill CNS \u201926 Resident Directors\u2019 requests to use it with their residents." },
+  { n:4, title:"External Grants", group:"Prove + fund it",
+    desc:"Apply to external grants." },
+  { n:5, title:"Publish Manuscripts", group:"Prove + fund it",
+    desc:"Publish findings as manuscripts." },
+  { n:6, title:"Lab-to-OR Prototype", group:"Prove + fund it",
+    desc:"Identify a lab-to-operating-room solution to prototype." },
+  { n:7, title:"VR Headsets for Residents", group:"Get it used",
+    desc:"Offer VR headsets to BNI residents." },
+  { n:8, title:"Atec Spine PTP Trainer", group:"Get it used",
+    desc:"Custom PTP VR trainer for external client Atec Spine." },
+  { n:9, title:"Motor NeuroExam App", group:"Get it used",
+    desc:"Motor NeuroExam App for Neuroscience Nursing." }
+];
+
+var idx = 0;                 // current card index
+var decisions = [];          // [{goal, choice}] in swipe order
+var animating = false;
+
+var deck = document.getElementById('deck');
+var counterEl = document.getElementById('counter');
+var fillEl = document.getElementById('progressFill');
+var undoBtn = document.getElementById('undoBtn');
+var deckWrap = document.getElementById('deckWrap');
+var recapEl = document.getElementById('recap');
+
+function makeCard(goal, cls){
+  var el = document.createElement('article');
+  el.className = 'card' + (cls ? ' ' + cls : '');
+  el.innerHTML =
+    '<div class="stamp stamp-keep">Keep</div>' +
+    '<div class="stamp stamp-drop">Drop</div>' +
+    '<div class="card-top"><div class="num">' + goal.n + '</div>' +
+    '<div class="group">' + goal.group + '</div></div>' +
+    '<h2></h2><p></p>' +
+    '<div class="spacer"></div>' +
+    '<div class="swipe-hint">Swipe left or right — Discuss is the comment button below</div>';
+  el.querySelector('h2').textContent = goal.title;
+  el.querySelector('p').textContent = goal.desc;
+  return el;
+}
+
+function render(){
+  deck.innerHTML = '';
+  // back cards first so the front card paints on top
+  for (var i = Math.min(idx + 2, GOALS.length - 1); i >= idx; i--){
+    var cls = i === idx ? '' : (i === idx + 1 ? 'behind' : 'behind2');
+    var card = makeCard(GOALS[i], cls);
+    deck.appendChild(card);
+    if (i === idx) attachDrag(card);
+  }
+  counterEl.innerHTML = 'Card ' + (idx + 1) + ' <span>of ' + GOALS.length + '</span>';
+  fillEl.style.width = (idx / GOALS.length * 100) + '%';
+  undoBtn.disabled = decisions.length === 0 || animating;
+}
+
+function decide(choice, cardEl){
+  if (animating || idx >= GOALS.length) return;
+  animating = true;
+  var goal = GOALS[idx];
+  var card = cardEl || deck.querySelector('.card:not(.behind):not(.behind2)');
+  var finish = function(){
+    decisions.push({ goal: goal, choice: choice });
+    idx++;
+    animating = false;
+    if (idx >= GOALS.length) { showRecap(); }
+    else { render(); }
+  };
+  if (card){
+    card.classList.add('fly');
+    var tx = 0, ty = 0, rot = 0;
+    if (choice === 'keep'){ tx = window.innerWidth * 1.2; rot = 14; }
+    if (choice === 'drop'){ tx = -window.innerWidth * 1.2; rot = -14; }
+    if (choice === 'discuss'){ ty = -window.innerHeight * 1.1; }
+    card.style.transform = 'translate(' + tx + 'px,' + ty + 'px) rotate(' + rot + 'deg)';
+    card.style.opacity = '0.4';
+    setTimeout(finish, 300);
+  } else {
+    finish();
+  }
+}
+
+/* ---------- Drag / swipe ---------- */
+function attachDrag(card){
+  var startX = 0, startY = 0, dx = 0, dy = 0, dragging = false, pid = null;
+  var sKeep = card.querySelector('.stamp-keep');
+  var sDrop = card.querySelector('.stamp-drop');
+
+  card.addEventListener('pointerdown', function(e){
+    if (animating) return;
+    dragging = true; pid = e.pointerId;
+    startX = e.clientX; startY = e.clientY; dx = 0; dy = 0;
+    card.classList.add('dragging');
+    try { card.setPointerCapture(pid); } catch(err){}
+  });
+  card.addEventListener('pointermove', function(e){
+    if (!dragging || e.pointerId !== pid) return;
+    dx = e.clientX - startX; dy = e.clientY - startY;
+    // Horizontal only: vertical movement is ignored so a diagonal
+    // swipe can never be mistaken for another action. Discuss is
+    // button-only, so there is no vertical gesture to trigger.
+    card.style.transform = 'translate(' + dx + 'px,0px) rotate(' + (dx * 0.06) + 'deg)';
+    sKeep.style.opacity = dx > 24 ? Math.min(1, (dx - 24) / 70) : 0;
+    sDrop.style.opacity = dx < -24 ? Math.min(1, (-dx - 24) / 70) : 0;
+  });
+  function end(e){
+    if (!dragging || (e && e.pointerId !== pid)) return;
+    dragging = false;
+    card.classList.remove('dragging');
+    var TH = 78;
+    if (dx > TH){ decide('keep', card); return; }
+    if (dx < -TH){ decide('drop', card); return; }
+    // snap back — vertical-only drags land here and do nothing
+    card.classList.add('fly');
+    card.style.transform = '';
+    sKeep.style.opacity = 0; sDrop.style.opacity = 0;
+    setTimeout(function(){ card.classList.remove('fly'); }, 320);
+  }
+  card.addEventListener('pointerup', end);
+  card.addEventListener('pointercancel', end);
+}
+
+/* ---------- Buttons / keys / undo ---------- */
+document.getElementById('btnKeep').addEventListener('click', function(){ decide('keep'); });
+document.getElementById('btnDrop').addEventListener('click', function(){ decide('drop'); });
+document.getElementById('btnDiscuss').addEventListener('click', function(){ decide('discuss'); });
+
+undoBtn.addEventListener('click', function(){
+  if (animating || decisions.length === 0) return;
+  decisions.pop();
+  idx--;
+  render();
+});
+
+document.addEventListener('keydown', function(e){
+  if (idx >= GOALS.length) return;
+  if (e.key === 'ArrowRight') decide('keep');
+  else if (e.key === 'ArrowLeft') decide('drop');
+  // No ArrowUp shortcut: Discuss is button-only.
+});
+
+/* ---------- Recap ---------- */
+function bucketHTML(label, dotClass, list){
+  var h = '<div class="bucket"><div class="bucket-head"><h3><span class="dot ' + dotClass + '"></span>' +
+          label + '</h3><span class="count">' + list.length + ' of 9</span></div>';
+  if (!list.length){
+    h += '<div class="empty">None</div>';
+  } else {
+    h += '<ul>';
+    list.forEach(function(d){
+      h += '<li><span class="n">' + d.goal.n + '</span><span>' +
+           escapeHTML(d.goal.title) + '<span class="g">' + escapeHTML(d.goal.group) + '</span></span></li>';
+    });
+    h += '</ul>';
+  }
+  return h + '</div>';
+}
+function escapeHTML(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function summaryText(keep, disc, drop){
+  function lines(label, list){
+    var out = label.toUpperCase() + ' (' + list.length + ')';
+    if (!list.length) return out + '\n- None';
+    list.forEach(function(d){
+      out += '\n- ' + d.goal.n + '. ' + d.goal.title + ' (' + d.goal.group + ')';
+    });
+    return out;
+  }
+  return 'FY28 Goals — my picks\n\n' +
+    lines('Keep', keep) + '\n\n' +
+    lines('Discuss', disc) + '\n\n' +
+    lines('Drop', drop) + '\n';
+}
+
+function showRecap(){
+  fillEl.style.width = '100%';
+  deckWrap.style.display = 'none';
+  var keep = decisions.filter(function(d){ return d.choice === 'keep'; });
+  var drop = decisions.filter(function(d){ return d.choice === 'drop'; });
+  var disc = decisions.filter(function(d){ return d.choice === 'discuss'; });
+  recapEl.innerHTML =
+    '<div class="recap-head"><h2>Your calls</h2>' +
+    '<p>All 9 FY28 goals sorted. Send them to Chinami, or start over to redo your picks.</p></div>' +
+    bucketHTML('Keep', 'dot-keep', keep) +
+    bucketHTML('Discuss', 'dot-disc', disc) +
+    bucketHTML('Drop', 'dot-drop', drop) +
+    '<button class="send" id="sendBtn">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>' +
+    'Send to Chinami</button>' +
+    '<p class="send-note" id="sendNote">Opens your email app with these picks filled in, addressed to Chinami.</p>' +
+    '<button class="restart" id="restartBtn">Start over</button>';
+  recapEl.classList.add('show');
+  document.getElementById('sendBtn').addEventListener('click', function(){
+    var subject = encodeURIComponent('FY28 Goals — my picks');
+    var body = encodeURIComponent(summaryText(keep, disc, drop));
+    window.location.href = 'mailto:Chinami.Michaels@barrowneuro.org?subject=' + subject + '&body=' + body;
+    document.getElementById('sendNote').textContent =
+      'Your email app should now open with your picks — just press send there. If nothing opened, check that an email app is set up on this device.';
+  });
+  document.getElementById('restartBtn').addEventListener('click', function(){
+    idx = 0; decisions = []; animating = false;
+    recapEl.classList.remove('show');
+    recapEl.innerHTML = '';
+    deckWrap.style.display = '';
+    render();
+    window.scrollTo(0, 0);
+  });
+  window.scrollTo(0, 0);
+}
+
+render();
+</script>
+</body>
+</html>
